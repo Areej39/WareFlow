@@ -1,9 +1,13 @@
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+
+  // Keep Firebase Admin outside Next.js server bundling.
+  serverExternalPackages: ["firebase-admin"],
+
   turbopack: {
     rules: {
       "*.css": {
