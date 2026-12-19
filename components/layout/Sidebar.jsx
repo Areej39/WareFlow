@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,58 +9,54 @@ import {
   Tags,
   Package,
   Users,
+  ArrowLeftRight,
   X,
   Boxes,
+  ChartNoAxesCombined,
+  AlertTriangle,
+  Truck,
+  ClipboardList,
+  ScrollText,
 } from "lucide-react";
 
 const adminLinks = [
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Warehouses", href: "/admin/warehouses", icon: Warehouse },
+  { label: "Categories", href: "/admin/categories", icon: Tags },
+  { label: "Products", href: "/admin/products", icon: Package },
+  { label: "Suppliers", href: "/admin/suppliers", icon: Truck },
+  { label: "Inventory", href: "/admin/inventory", icon: Boxes },
+  { label: "Low Stock Alerts", href: "/admin/low-stock", icon: AlertTriangle },
+  { label: "Stock Operations", href: "/admin/stock", icon: ArrowLeftRight },
+  { label: "Purchase Orders", href: "/admin/purchase-orders", icon: ClipboardList },
   {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
+    label: "Reports & Analytics",
+    href: "/admin/reports",
+    icon: ChartNoAxesCombined,
   },
-  {
-    label: "Warehouses",
-    href: "/admin/warehouses",
-    icon: Warehouse,
-  },
-  {
-    label: "Categories",
-    href: "/admin/categories",
-    icon: Tags,
-  },
-  {
-    label: "Products",
-    href: "/admin/products",
-    icon: Package,
-  },
-  {
-    label: "Staff",
-    href: "/admin/staff",
-    icon: Users,
-  },
+  { label: "Audit Logs", href: "/admin/audit-logs", icon: ScrollText },
+  { label: "Staff", href: "/admin/staff", icon: Users },
 ];
 
 const staffLinks = [
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Inventory", href: "/admin/inventory", icon: Boxes },
+  { label: "Low Stock Alerts", href: "/admin/low-stock", icon: AlertTriangle },
+  { label: "Stock Operations", href: "/admin/stock", icon: ArrowLeftRight },
+  { label: "Purchase Orders", href: "/admin/purchase-orders", icon: ClipboardList },
   {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
+    label: "Reports & Analytics",
+    href: "/admin/reports",
+    icon: ChartNoAxesCombined,
   },
 ];
 
-export default function Sidebar({
-  role,
-  open,
-  onClose,
-}) {
+export default function Sidebar({ role, open, onClose }) {
   const pathname = usePathname();
-
   const links = role === "admin" ? adminLinks : staffLinks;
 
   return (
     <>
-      {/* Mobile overlay */}
       {open && (
         <button
           type="button"
@@ -74,7 +71,6 @@ export default function Sidebar({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Logo */}
         <div className="flex h-20 items-center justify-between border-b border-slate-200 px-6 dark:border-slate-800">
           <Link
             href="/dashboard"
@@ -105,7 +101,6 @@ export default function Sidebar({
           </button>
         </div>
 
-        {/* Navigation */}
         <nav className="flex-1 space-y-2 overflow-y-auto px-4 py-6">
           <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Main Menu
@@ -137,11 +132,11 @@ export default function Sidebar({
           })}
         </nav>
 
-        {/* Footer */}
         <div className="border-t border-slate-200 p-4 dark:border-slate-800">
           <p className="text-xs text-slate-400">
             WareFlow Management System
           </p>
+
           <p className="mt-1 text-xs font-medium capitalize text-slate-500 dark:text-slate-400">
             {role || "User"} Account
           </p>

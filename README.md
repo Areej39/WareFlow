@@ -1,172 +1,171 @@
+
 # WareFlow — Warehouse Management System
 
-WareFlow is a web-based Warehouse Management System (WMS) built with Next.js and Firebase. It is designed to help administrators and warehouse staff manage warehouse operations through role-based access, centralized data management, and an intuitive dashboard.
+WareFlow is a modern, web-based Warehouse Management System (WMS) designed to simplify warehouse operations, manage inventory, track stock movements, and monitor business activities through an intuitive dashboard.
+
+Built with Next.js and Firebase, WareFlow provides role-based access for administrators and staff, secure authentication, inventory management, purchase order processing, and reporting tools.
+
+## Live Demo
+
+**Live Application:** https://wareflow-five.vercel.app
 
 ## Features
 
 ### Authentication & Authorization
-- Firebase Authentication for secure email/password login.
-- Firestore user profiles linked to Firebase Authentication UIDs.
+- Firebase Authentication with email and password.
+- Google authentication.
+- Email verification.
+- Password reset functionality.
+- Staff password setup through email.
 - Role-based access control for Admin and Staff.
-- Protected routes based on user roles.
-- Admin-controlled staff account creation.
-- Account status management.
-- Separate Admin and Staff dashboard experiences.
+- Protected routes and API endpoints.
+- Account activation and deactivation.
 
-### Admin Management
-- Admin dashboard with warehouse management overview.
-- Staff account management.
-- Create, update, and deactivate warehouse records.
-- Reusable management components and layouts.
+### Dashboard
+- Overview of warehouse operations.
+- Inventory statistics.
+- Low-stock and out-of-stock indicators.
+- Stock activity summaries.
 
 ### Warehouse Management
-- Create new warehouses.
-- View warehouse records.
-- Update warehouse information.
-- Deactivate warehouses without permanently deleting records.
-- Prevent duplicate warehouse codes.
+- Create and manage warehouses.
+- Activate and deactivate warehouses.
+- View warehouse information.
+
+### Inventory Management
+- Add and manage products.
+- Organize products by categories.
+- Manage suppliers.
+- Track inventory across warehouses.
+- Set reorder levels.
+- Monitor low-stock and out-of-stock products.
+- Prevent duplicate product and warehouse inventory records.
+
+### Stock Operations
+- Receive stock.
+- Issue stock.
+- Adjust inventory quantities.
+- Maintain stock transaction records.
+
+### Purchase Order Management
+- Create purchase orders.
+- Manage draft and ordered purchase orders.
+- Receive purchased items.
+- Track partially received and completed orders.
+- Cancel eligible purchase orders.
+
+### Reports & Analytics
+- View inventory reports.
+- Monitor received, issued, and adjusted stock.
+- Filter reports by date.
+- Export reports to CSV.
+
+### Staff Management
+- Create staff accounts.
+- Send password setup emails.
+- View staff information.
+- Activate and deactivate staff accounts.
+- Monitor email verification status.
+
+### Audit Logs
+- Track important administrative and staff activities.
+- Record the user responsible for an action.
+- Maintain timestamps for recorded activities.
 
 ### User Interface
-- Responsive dashboard layout.
+- Modern dashboard design.
+- Responsive layouts.
+- Light and dark themes.
 - Reusable UI components.
-- Sidebar navigation based on user roles.
-- Light and dark theme support.
-- Initial application loading screen.
-- Searchable management tables.
+- Sidebar navigation.
+- Search and filtering functionality.
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Next.js 16 | React framework and application routing |
-| React | User interface |
-| JavaScript | Application development |
-| Tailwind CSS | Styling and responsive design |
+| Next.js | React framework and application routing |
+| React | Frontend development |
+| JavaScript | Application logic |
+| Tailwind CSS | Styling and responsive UI |
 | Firebase Authentication | User authentication |
-| Cloud Firestore | NoSQL database |
-| Firebase Admin SDK | Privileged server-side operations |
+| Cloud Firestore | Database |
+| Firebase Admin SDK | Secure server-side Firebase operations |
 | Lucide React | Icons |
-| next-themes | Theme management |
 | Vercel | Deployment |
-
-## User Roles
-
-WareFlow supports two types of users.
-
-### Admin
-- Access the Admin dashboard.
-- Create and manage Staff accounts.
-- Manage warehouse information.
-- Manage categories and products.
-- Oversee inventory operations.
-- Access administrative reports.
-
-### Staff
-- Access the Staff dashboard.
-- View assigned warehouse information.
-- View products and inventory.
-- Perform permitted warehouse operations.
-- Access their own activity records.
-
-*Note: Some Staff and inventory operations are planned for future development.*
 
 ## Project Structure
 
 ```text
 wareflow/
+│
 ├── app/
-│   ├── api/
-│   │   ├── admin/
-│   │   └── bootstrap-admin/
 │   ├── admin/
-│   │   ├── staff/
-│   │   ├── warehouses/
-│   │   ├── categories/
-│   │   └── products/
-│   ├── dashboard/
+│   ├── api/
 │   ├── login/
-│   ├── staff/
 │   ├── unauthorized/
 │   ├── layout.js
-│   ├── page.js
-│   └── globals.css
+│   └── page.js
 │
 ├── components/
 │   ├── auth/
-│   ├── categories/
 │   ├── layout/
-│   ├── providers/
-│   ├── ui/
-│   ├── warehouses/
-│   └── products/
+│   ├── purchase-orders/
+│   └── ...
+│
+├── context/
 │
 ├── lib/
-│   ├── firebase.js
-│   ├── firebase-admin.js
-│   ├── server-auth.js
-│   ├── auth.js
-│   ├── warehouse.js
-│   └── category.js
 │
 ├── public/
-├── .env.local
+│
 ├── .gitignore
+├── jsconfig.json
+├── next.config.js
 ├── package.json
 └── README.md
 ```
-
-*The structure above represents the intended project organization; some directories and modules are still being developed.*
 
 ## Getting Started
 
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone YOUR_GITHUB_REPOSITORY_URL
+```
+
+### 2. Navigate to the Project
+
+```bash
 cd wareflow
 ```
 
-### 2. Install Dependencies
+### 3. Install Dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Configure Firebase
+### 4. Configure Environment Variables
 
-Create a Firebase project and enable:
+Create a `.env.local` file in the project root.
 
-- Firebase Authentication (Email/Password).
-- Cloud Firestore.
-
-Add your Firebase configuration to `.env.local`:
+Add your Firebase configuration:
 
 ```env
-NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+
+FIREBASE_ADMIN_PROJECT_ID=
+FIREBASE_ADMIN_CLIENT_EMAIL=
+FIREBASE_ADMIN_PRIVATE_KEY=
 ```
 
-Configure the Firebase Admin SDK credentials using the environment variable names expected by `lib/firebase-admin.js`.
-
-**Important:** Never commit Firebase Admin private keys, service account credentials, or `.env.local` to GitHub.
-
-### 4. Configure Firestore
-
-Create the required Firestore database and configure security rules for authenticated users and their respective roles.
-
-The initial data model includes:
-
-- `users`
-- `warehouses`
-- `categories`
-- `products`
-- `inventory`
-
-Additional collections will be introduced as warehouse operations are implemented.
+Use your own Firebase project credentials. Never commit `.env.local` or private service-account credentials to GitHub.
 
 ### 5. Run the Development Server
 
@@ -174,50 +173,88 @@ Additional collections will be introduced as warehouse operations are implemente
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open:
 
-## Environment & Security
+```text
+http://localhost:3000
+```
 
-- Keep sensitive credentials in environment variables.
-- Use Firebase Authentication to verify user identity.
-- Store user roles and account status in Firestore.
-- Protect frontend routes using role-based guards.
-- Validate permissions in server-side operations.
-- Enforce access restrictions through Firestore Security Rules.
-- Never expose Firebase Admin credentials in client-side code.
+### 6. Build for Production
 
-## Development Roadmap
+```bash
+npm run build
+```
 
-- [x] Firebase Authentication setup
-- [x] Admin account initialization
-- [x] Firestore user profiles
-- [x] Admin and Staff roles
-- [x] Staff account creation
-- [x] Protected routes
-- [x] Role-based navigation and dashboards
-- [x] Warehouse CRUD operations
-- [x] Reusable UI components
-- [x] Light and dark theme
-- [x] Initial loading screen
-- [ ] Category Management
-- [ ] Product Management
-- [ ] Inventory Management
-- [ ] Stock Receiving and Issuing
-- [ ] Stock Transfers
-- [ ] Stock Adjustment and Approval
-- [ ] Inventory Reports and Analytics
-- [ ] Complete Staff operational workflows
-- [ ] Production security review
+Start the production server locally:
+
+```bash
+npm start
+```
+
+## Firebase Configuration
+
+WareFlow uses Firebase for authentication and database operations.
+
+To configure Firebase:
+
+1. Create a Firebase project.
+2. Enable Email/Password authentication.
+3. Enable Google authentication.
+4. Configure your Firestore database.
+5. Set up Firebase Admin SDK credentials.
+6. Configure the required environment variables.
+7. Apply the project's Firestore security rules.
+
+## User Roles
+
+| Role | Permissions |
+|---|---|
+| Admin | Manage warehouses, products, categories, suppliers, inventory, staff, purchase orders, reports, and audit logs. |
+| Staff | Access permitted operational features, including inventory, stock operations, purchase orders, and reports. |
+
+Access to protected features is controlled through authentication and role-based authorization.
+
+## Deployment
+
+WareFlow is deployed using Vercel.
+
+**Deployment URL:** https://wareflow-five.vercel.app
+
+To deploy your own instance:
+
+1. Push the project to GitHub.
+2. Import the repository into Vercel.
+3. Configure the required environment variables.
+4. Deploy the application.
+5. Verify authentication, database access, and protected routes in production.
+
+## Security
+
+- Firebase Authentication.
+- Server-side authentication verification.
+- Role-based authorization.
+- Protected API routes.
+- Firestore security rules.
+- Active-account verification.
+- Email verification checks.
+- Server-side Firebase Admin SDK operations.
 
 ## Future Improvements
 
-- Warehouse-specific staff assignments.
-- Inventory movement history.
-- Low-stock notifications.
-- Advanced reporting and analytics.
-- Audit logs for administrative actions.
-- Improved inventory tracking and stock valuation.
+Potential future enhancements include:
 
-## License
+- Advanced analytics and visual dashboards.
+- PDF report generation.
+- Barcode and QR code integration.
+- Automated inventory notifications.
+- Multi-warehouse operational enhancements.
 
-This project is developed for educational and portfolio purposes.
+## Author
+
+**Areej Fatima**
+
+GitHub: [Areej39](https://github.com/Areej39)
+
+---
+
+If you find this project useful, consider giving the repository a star!

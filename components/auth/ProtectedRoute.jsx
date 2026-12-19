@@ -14,6 +14,7 @@ export default function ProtectedRoute({
   const {
     user,
     profile,
+    emailVerified,
     loading,
     profileLoading,
     profileError,
@@ -30,6 +31,11 @@ export default function ProtectedRoute({
       return;
     }
 
+    if (!emailVerified) {
+      router.replace("/login");
+      return;
+    }
+
     if (!profile || profileError) return;
 
     if (
@@ -42,6 +48,7 @@ export default function ProtectedRoute({
   }, [
     user,
     profile,
+    emailVerified,
     loading,
     profileLoading,
     profileError,
@@ -49,7 +56,6 @@ export default function ProtectedRoute({
     router,
   ]);
 
-  // Initial authentication/profile loading
   if (loading || profileLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
@@ -58,6 +64,7 @@ export default function ProtectedRoute({
             size={26}
             className="mx-auto animate-spin text-cyan-600"
           />
+
           <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             Checking your account...
           </p>
@@ -66,12 +73,10 @@ export default function ProtectedRoute({
     );
   }
 
-  // No authenticated user
-  if (!user) {
+  if (!user || !emailVerified) {
     return null;
   }
 
-  // Profile missing or could not be loaded
   if (profileError || !profile) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-slate-950">
@@ -102,15 +107,10 @@ export default function ProtectedRoute({
     );
   }
 
-  // Account is inactive
-  if (profile.status !== "active") {
-    return null;
-  }
-
-  // User does not have permission for this route
   if (
-    allowedRoles.length > 0 &&
-    !allowedRoles.includes(profile.role)
+    profile.status !== "active" ||
+    (allowedRoles.length > 0 &&
+      !allowedRoles.includes(profile.role))
   ) {
     return null;
   }

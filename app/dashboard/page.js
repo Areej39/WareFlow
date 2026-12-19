@@ -1,341 +1,453 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+
 import {
-  Package,
-  Warehouse,
-  Tags,
-  Users,
-  TrendingUp,
-  TrendingDown,
+  Activity,
   AlertTriangle,
+  ArrowDownRight,
   ArrowUpRight,
   Boxes,
   ClipboardList,
-  Activity,
+  Package,
+  RefreshCw,
+  Tags,
+  Warehouse,
+  Users,
 } from "lucide-react";
+
+import {
+  collection,
+  getDocs,
+} from "firebase/firestore";
+
+import { db } from "@/lib/firebase";
 
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 
 import StatCard from "@/components/ui/StatCard";
 import PageHeader from "@/components/ui/PageHeader";
-import StatusBadge from "@/components/ui/StatusBadge";
 
 import { useAuth } from "@/components/providers/AuthProvider";
 
-const inventoryData = [
-  { month: "Jan", stock: 420 },
-  { month: "Feb", stock: 510 },
-  { month: "Mar", stock: 470 },
-  { month: "Apr", stock: 620 },
-  { month: "May", stock: 580 },
-  { month: "Jun", stock: 720 },
-];
-
-const recentActivity = [
-  {
-    id: 1,
-    title: "New product added",
-    description: "Wireless Keyboard was added to inventory.",
-    time: "Today",
-    status: "Completed",
-  },
-  {
-    id: 2,
-    title: "Stock updated",
-    description: "Laptop inventory quantity was updated.",
-    time: "Today",
-    status: "Completed",
-  },
-  {
-    id: 3,
-    title: "Warehouse created",
-    description: "Main Warehouse was added.",
-    time: "Yesterday",
-    status: "Completed",
-  },
-  {
-    id: 4,
-    title: "Low stock alert",
-    description: "USB Cable has reached its minimum stock level.",
-    time: "Yesterday",
-    status: "Pending",
-  },
-];
-
-const topProducts = [
-  {
-    id: 1,
-    name: "Wireless Keyboard",
-    sku: "PRD-001",
-    category: "Electronics",
-    quantity: 120,
-  },
-  {
-    id: 2,
-    name: "USB Cable",
-    sku: "PRD-002",
-    category: "Accessories",
-    quantity: 18,
-  },
-  {
-    id: 3,
-    name: "Office Chair",
-    sku: "PRD-003",
-    category: "Furniture",
-    quantity: 45,
-  },
-  {
-    id: 4,
-    name: "Laptop Stand",
-    sku: "PRD-004",
-    category: "Accessories",
-    quantity: 8,
-  },
-];
-
 export default function DashboardPage() {
   const { profile } = useAuth();
+
+  const [dashboardData, setDashboardData] = useState({
+    products: [],
+    warehouses: [],
+    categories: [],
+    inventory: [],
+    transactions: [],
+    staff: [],
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const displayName =
     profile?.displayName ||
     profile?.name ||
     "there";
 
-  const stockSummary = useMemo(() => {
-    return topProducts.reduce(
-      (summary, product) => {
-        summary.total += product.quantity;
+  const isAdmin = profile?.role === "admin";
 
-        if (product.quantity <= 20) {
-          summary.lowStock += 1;
-        }
+  const loadDashboard = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        return summary;
-      },
-      { total: 0, lowStock: 0 }
+      const [
+        productsSnapshot,
+        warehousesSnapshot,
+        categoriesSnapshot,
+        inventorySnapshot,
+        transactionsSnapshot,
+        usersSnapshot,
+      ] = await Promise.all([
+        getDocs(collection(db, "products")),
+        getDocs(collection(db, "warehouses")),
+        getDocs(collection(db, "categories")),
+        getDocs(collection(db, "inventory")),
+        getDocs(collection(db, "stockTransactions")),
+
+        // Staff users cannot read the entire users collection.
+        isAdmin
+          ? getDocs(collection(db, "users"))
+          : Promise.resolve(null),
+      ]);
+
+      const mapSnapshot = (snapshot) =>
+        snapshot.docs.map((item) => ({
+          id: item.id,
+          ...item.data(),
+        }));
+
+      const users = usersSnapshot
+        ? mapSnapshot(usersSnapshot)
+        : [];
+
+      setDashboardData({
+        products: mapSnapshot(productsSnapshot),
+        warehouses: mapSnapshot(warehousesSnapshot),
+        categories: mapSnapshot(categoriesSnapshot),
+        inventory: mapSnapshot(inventorySnapshot),
+        transactions: mapSnapshot(transactionsSnapshot),
+        staff: users.filter(
+          (user) =>
+            user.role === "staff" &&
+            user.status === "active"
+        ),
+      });
+    } catch (err) {
+      console.error("Dashboard loading error:", err);
+
+      setError(
+        "Unable to load dashboard data. Please check your connection and permissions."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (profile?.role) {
+      loadDashboard();
+    }
+  }, [profile?.role]);
+
+  const statistics = useMemo(() => {
+    const activeProducts = dashboardData.products.filter(
+      (item) => item.status === "active"
     );
-  }, []);
+
+    const activeWarehouses = dashboardData.warehouses.filter(
+      (item) => item.status === "active"
+    );
+
+    const activeCategories = dashboardData.categories.filter(
+      (item) => item.status === "active"
+    );
+
+    const totalUnits = dashboardData.inventory.reduce(
+      (total, item) =>
+        total + (Number(item.quantity) || 0),
+      0
+    );
+
+    const outOfStock = dashboardData.inventory.filter(
+      (item) => Number(item.quantity) <= 0
+    );
+
+    const lowStock = dashboardData.inventory.filter(
+      (item) => {
+        const quantity = Number(item.quantity) || 0;
+        const reorderLevel = Number(item.reorderLevel) || 0;
+
+        return (
+          quantity > 0 &&
+          quantity <= reorderLevel
+        );
+      }
+    );
+
+    const inStock = dashboardData.inventory.filter(
+      (item) => {
+        const quantity = Number(item.quantity) || 0;
+        const reorderLevel = Number(item.reorderLevel) || 0;
+
+        return quantity > reorderLevel;
+      }
+    );
+
+    const totalRecords = dashboardData.inventory.length;
+
+    const percentage = (count) =>
+      totalRecords
+        ? Math.round((count / totalRecords) * 100)
+        : 0;
+
+    return {
+      products: activeProducts.length,
+      warehouses: activeWarehouses.length,
+      categories: activeCategories.length,
+      staff: dashboardData.staff.length,
+      totalUnits,
+      lowStock: lowStock.length,
+      outOfStock: outOfStock.length,
+      inStock: inStock.length,
+      inStockPercentage: percentage(inStock.length),
+      lowStockPercentage: percentage(lowStock.length),
+      outOfStockPercentage: percentage(outOfStock.length),
+    };
+  }, [dashboardData]);
+
+  const recentProducts = useMemo(() => {
+    return [...dashboardData.products]
+      .sort(
+        (a, b) =>
+          getTimestamp(b.createdAt) -
+          getTimestamp(a.createdAt)
+      )
+      .slice(0, 5);
+  }, [dashboardData.products]);
+
+  const recentTransactions = useMemo(() => {
+    return [...dashboardData.transactions]
+      .sort(
+        (a, b) =>
+          getTimestamp(b.createdAt) -
+          getTimestamp(a.createdAt)
+      )
+      .slice(0, 5);
+  }, [dashboardData.transactions]);
+
+  const attentionItems = useMemo(() => {
+    return dashboardData.inventory
+      .filter((item) => {
+        const quantity = Number(item.quantity) || 0;
+        const reorderLevel = Number(item.reorderLevel) || 0;
+
+        return quantity <= reorderLevel;
+      })
+      .sort(
+        (a, b) =>
+          Number(a.quantity) - Number(b.quantity)
+      )
+      .slice(0, 5);
+  }, [dashboardData.inventory]);
 
   return (
     <ProtectedRoute allowedRoles={["admin", "staff"]}>
       <DashboardLayout>
         <div className="space-y-8">
 
-          {/* Page Heading */}
           <PageHeader
             eyebrow="Overview"
             title={`Welcome back, ${displayName}`}
             description="Here's what's happening with your warehouse operations."
             action={
-              <span className="inline-flex items-center gap-2 rounded-xl bg-cyan-50 px-4 py-2 text-sm font-medium text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300">
-                <Activity size={17} />
-                System Overview
-              </span>
+              <button
+                onClick={loadDashboard}
+                disabled={loading}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <RefreshCw
+                  size={16}
+                  className={loading ? "animate-spin" : ""}
+                />
+                Refresh
+              </button>
             }
           />
 
-          {/* Statistics */}
-          <section>
-            <div className="mb-4">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Business Overview
-              </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                A quick summary of your inventory management system.
-              </p>
+          {error && (
+            <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+              <AlertTriangle size={20} />
+              <div>
+                <p className="font-semibold">Dashboard error</p>
+                <p className="mt-1">{error}</p>
+              </div>
             </div>
+          )}
+
+          {/* Business Overview */}
+          <section>
+            <SectionHeading
+              title="Business Overview"
+              description="Live information from your warehouse database."
+            />
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
               <StatCard
                 title="Total Products"
-                value="248"
+                value={loading ? "..." : statistics.products}
                 icon={Package}
-                description="Sample dashboard data"
+                description="Active products"
               />
 
               <StatCard
                 title="Total Warehouses"
-                value="5"
+                value={loading ? "..." : statistics.warehouses}
                 icon={Warehouse}
-                description="Sample dashboard data"
+                description="Active warehouses"
               />
 
               <StatCard
                 title="Categories"
-                value="12"
+                value={loading ? "..." : statistics.categories}
                 icon={Tags}
-                description="Sample dashboard data"
+                description="Active categories"
               />
 
-              <StatCard
-                title="Staff Members"
-                value="8"
-                icon={Users}
-                description="Sample dashboard data"
-              />
-
+              {isAdmin && (
+                <StatCard
+                  title="Staff Members"
+                  value={loading ? "..." : statistics.staff}
+                  icon={Users}
+                  description="Active staff accounts"
+                />
+              )}
             </div>
           </section>
 
           {/* Inventory Summary */}
           <section>
-            <div className="mb-4">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Inventory Summary
-              </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Overview of current stock levels.
-              </p>
-            </div>
+            <SectionHeading
+              title="Inventory Summary"
+              description="Current stock levels across all warehouses."
+            />
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-
               <StatCard
                 title="Total Stock Units"
-                value="1,840"
+                value={
+                  loading
+                    ? "..."
+                    : statistics.totalUnits.toLocaleString()
+                }
                 icon={Boxes}
-                description="Sample inventory data"
+                description="Combined available units"
               />
 
               <StatCard
-                title="Low Stock Products"
-                value={stockSummary.lowStock}
+                title="Low Stock Records"
+                value={loading ? "..." : statistics.lowStock}
                 icon={AlertTriangle}
-                description="Products at or below 20 units"
+                description="At or below reorder level"
               />
 
               <StatCard
-                title="Inventory Value"
-                value="$24,850"
-                icon={TrendingUp}
-                description="Sample estimated value"
+                title="Out of Stock"
+                value={loading ? "..." : statistics.outOfStock}
+                icon={ClipboardList}
+                description="Inventory records with zero units"
               />
-
             </div>
           </section>
 
-          {/* Charts and Stock Summary */}
-          <section className="grid gap-6 xl:grid-cols-3">
+          {/* Stock Status */}
+          <section className="grid gap-6 xl:grid-cols-2">
 
-            {/* Inventory Chart */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <SectionHeading
+                title="Stock Distribution"
+                description="Distribution by inventory record."
+              />
 
-              <div className="mb-6 flex items-center justify-between">
+              {loading ? (
+                <LoadingMessage />
+              ) : (
+                <div className="mt-7 space-y-6">
+                  <StockProgress
+                    label="In Stock"
+                    count={statistics.inStock}
+                    percentage={statistics.inStockPercentage}
+                    color="bg-emerald-500"
+                  />
+
+                  <StockProgress
+                    label="Low Stock"
+                    count={statistics.lowStock}
+                    percentage={statistics.lowStockPercentage}
+                    color="bg-amber-500"
+                  />
+
+                  <StockProgress
+                    label="Out of Stock"
+                    count={statistics.outOfStock}
+                    percentage={statistics.outOfStockPercentage}
+                    color="bg-red-500"
+                  />
+
+                  <p className="text-xs text-slate-400">
+                    Percentages are calculated from{" "}
+                    {dashboardData.inventory.length} inventory records.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Stock Attention */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="mb-5 flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                    Inventory Overview
+                    Stock Attention
                   </h2>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Sample monthly stock figures.
+                    Inventory requiring attention.
                   </p>
                 </div>
 
-                <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                  +12.5%
-                </span>
+                <AlertTriangle
+                  size={21}
+                  className="text-amber-500"
+                />
               </div>
 
-              <div className="flex h-64 items-end justify-between gap-3 border-b border-l border-slate-200 px-3 pb-2 dark:border-slate-700">
-                {inventoryData.map((item) => {
-                  const height = (item.stock / 800) * 100;
+              {loading ? (
+                <LoadingMessage />
+              ) : attentionItems.length === 0 ? (
+                <EmptyMessage message="All inventory records are above their reorder levels." />
+              ) : (
+                <div className="space-y-3">
+                  {attentionItems.map((item) => {
+                    const quantity = Number(item.quantity) || 0;
+                    const isOutOfStock = quantity <= 0;
 
-                  return (
-                    <div
-                      key={item.month}
-                      className="flex h-full flex-1 flex-col items-center justify-end gap-2"
-                    >
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {item.stock}
-                      </span>
-
+                    return (
                       <div
-                        className="w-full max-w-12 rounded-t-lg bg-cyan-500 transition-all hover:bg-cyan-600"
-                        style={{ height: `${height}%` }}
-                        title={`${item.stock} units`}
-                      />
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                            {item.productName || "Unnamed product"}
+                          </p>
 
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {item.month}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {item.warehouseName || "Unknown warehouse"}
+                          </p>
+                        </div>
 
-            {/* Stock Status */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <div className="shrink-0 text-right">
+                          <p
+                            className={`text-sm font-bold ${
+                              isOutOfStock
+                                ? "text-red-600"
+                                : "text-amber-600"
+                            }`}
+                          >
+                            {quantity} {item.unit || "units"}
+                          </p>
 
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Stock Status
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Sample stock distribution.
-              </p>
-
-              <div className="mt-7 space-y-6">
-
-                <StockProgress
-                  label="In Stock"
-                  percentage={70}
-                  color="bg-emerald-500"
-                  count="70%"
-                />
-
-                <StockProgress
-                  label="Low Stock"
-                  percentage={20}
-                  color="bg-amber-500"
-                  count="20%"
-                />
-
-                <StockProgress
-                  label="Out of Stock"
-                  percentage={10}
-                  color="bg-red-500"
-                  count="10%"
-                />
-
-              </div>
-
-              <div className="mt-8 rounded-xl bg-amber-50 p-4 dark:bg-amber-950/30">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle
-                    size={20}
-                    className="mt-0.5 text-amber-600 dark:text-amber-400"
-                  />
-
-                  <div>
-                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                      Stock Attention
-                    </p>
-                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                      Review products with low stock levels.
-                    </p>
-                  </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Reorder: {item.reorderLevel ?? 0}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
             </div>
           </section>
 
           {/* Recent Products and Activity */}
           <section className="grid gap-6 xl:grid-cols-2">
 
-            {/* Products Table */}
+            {/* Recent Products */}
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-
               <div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                     Recent Products
                   </h2>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Sample inventory items.
+                    Latest products added to WareFlow.
                   </p>
                 </div>
 
@@ -345,105 +457,74 @@ export default function DashboardPage() {
                 />
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
-                    <tr>
-                      <th className="px-5 py-3">Product</th>
-                      <th className="px-5 py-3">Category</th>
-                      <th className="px-5 py-3">Stock</th>
-                    </tr>
-                  </thead>
+              {loading ? (
+                <LoadingMessage />
+              ) : recentProducts.length === 0 ? (
+                <EmptyMessage message="No products have been added yet." />
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {recentProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      className="flex items-center justify-between gap-3 p-5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                          {product.name}
+                        </p>
 
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {topProducts.map((product) => (
-                      <tr key={product.id}>
-                        <td className="px-5 py-4">
-                          <p className="font-medium text-slate-900 dark:text-white">
-                            {product.name}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {product.sku}
-                          </p>
-                        </td>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {product.sku}
+                        </p>
+                      </div>
 
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
-                          {product.category}
-                        </td>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm text-slate-700 dark:text-slate-300">
+                          {product.categoryName || "Uncategorized"}
+                        </p>
 
-                        <td className="px-5 py-4">
-                          <span
-                            className={`font-semibold ${
-                              product.quantity <= 20
-                                ? "text-red-600 dark:text-red-400"
-                                : "text-emerald-600 dark:text-emerald-400"
-                            }`}
-                          >
-                            {product.quantity}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {formatDate(product.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Recent Activity */}
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                     Recent Activity
                   </h2>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Latest warehouse operations.
+                    Latest stock operations.
                   </p>
                 </div>
 
-                <ClipboardList
+                <Activity
                   size={20}
                   className="text-cyan-600 dark:text-cyan-400"
                 />
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {recentActivity.map((activity) => (
-                  <div
-                    key={activity.id}
-                    className="flex items-start justify-between gap-3 p-5"
-                  >
-                    <div className="flex gap-3">
-                      <div className="mt-1 rounded-lg bg-cyan-50 p-2 text-cyan-600 dark:bg-cyan-950 dark:text-cyan-400">
-                        <Activity size={17} />
-                      </div>
-
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {activity.title}
-                        </p>
-
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {activity.description}
-                        </p>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                          {activity.time}
-                        </p>
-                      </div>
-                    </div>
-
-                    <StatusBadge
-                      status={
-                        activity.status === "Completed"
-                          ? "active"
-                          : "pending"
-                      }
+              {loading ? (
+                <LoadingMessage />
+              ) : recentTransactions.length === 0 ? (
+                <EmptyMessage message="No stock operations have been recorded yet." />
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {recentTransactions.map((transaction) => (
+                    <TransactionItem
+                      key={transaction.id}
+                      transaction={transaction}
                     />
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
 
@@ -453,7 +534,23 @@ export default function DashboardPage() {
   );
 }
 
-function StockProgress({ label, percentage, color, count }) {
+// Section heading
+function SectionHeading({ title, description }) {
+  return (
+    <div className="mb-5">
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+        {title}
+      </h2>
+
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+// Stock progress bar
+function StockProgress({ label, count, percentage, color }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
@@ -462,16 +559,128 @@ function StockProgress({ label, percentage, color, count }) {
         </span>
 
         <span className="text-sm font-semibold text-slate-900 dark:text-white">
-          {count}
+          {count} ({percentage}%)
         </span>
       </div>
 
       <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
         <div
-          className={`h-full rounded-full ${color}`}
+          className={`h-full rounded-full transition-all duration-500 ${color}`}
           style={{ width: `${percentage}%` }}
         />
       </div>
     </div>
   );
+}
+
+// Recent stock transaction
+function TransactionItem({ transaction }) {
+  const isReceive = transaction.type === "receive";
+  const isIssue = transaction.type === "issue";
+
+  const Icon = isReceive
+    ? ArrowDownRight
+    : isIssue
+      ? ArrowUpRight
+      : RefreshCw;
+
+  const iconStyle = isReceive
+    ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400"
+    : isIssue
+      ? "bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400"
+      : "bg-cyan-50 text-cyan-600 dark:bg-cyan-950/50 dark:text-cyan-400";
+
+  const change = Number(transaction.change) || 0;
+
+  return (
+    <div className="flex items-start gap-3 p-5">
+      <div className={`rounded-lg p-2 ${iconStyle}`}>
+        <Icon size={17} />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-sm font-semibold capitalize text-slate-900 dark:text-white">
+            {transaction.type || "Stock operation"}
+          </p>
+
+          <span
+            className={`shrink-0 text-sm font-bold ${
+              change > 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : change < 0
+                  ? "text-red-600 dark:text-red-400"
+                  : "text-slate-500"
+            }`}
+          >
+            {change > 0 ? "+" : ""}
+            {change}
+          </span>
+        </div>
+
+        <p className="mt-1 truncate text-xs text-slate-600 dark:text-slate-300">
+          {transaction.productName || "Unknown product"} ·{" "}
+          {transaction.warehouseName || "Unknown warehouse"}
+        </p>
+
+        <p className="mt-1 text-xs text-slate-400">
+          {transaction.performedByEmail || "Unknown user"} ·{" "}
+          {formatDate(transaction.createdAt)}
+        </p>
+
+        {transaction.reason && (
+          <p className="mt-2 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
+            Reason: {transaction.reason}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Loading state
+function LoadingMessage() {
+  return (
+    <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
+      <RefreshCw size={16} className="animate-spin" />
+      Loading data...
+    </div>
+  );
+}
+
+// Empty state
+function EmptyMessage({ message }) {
+  return (
+    <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+      {message}
+    </div>
+  );
+}
+
+// Convert Firestore timestamp to milliseconds
+function getTimestamp(value) {
+  if (!value) return 0;
+
+  if (typeof value.toMillis === "function") {
+    return value.toMillis();
+  }
+
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+
+  return 0;
+}
+
+// Format Firestore timestamp
+function formatDate(value) {
+  const timestamp = getTimestamp(value);
+
+  if (!timestamp) return "Date unavailable";
+
+  return new Date(timestamp).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
